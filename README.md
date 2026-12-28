@@ -15,7 +15,7 @@ Most PDF apps are weighed down by editors, cloud upsells, and cluttered toolbars
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="23%" alt="PDF Reader" />
 </p>
 
-## Core Features (v1)
+## Features
 
 ### Navigation (3 Bottom Tabs)
 - **Home** — Quick access to continue reading your last document, open any PDF via the system file picker (SAF), and jump into recent highlights.
@@ -29,7 +29,7 @@ Most PDF apps are weighed down by editors, cloud upsells, and cluttered toolbars
 - **Go to Page** — Fast page indicator pill that opens a clean Go-to-Page dialog/sheet to jump directly to any page number.
 - **Open From Anywhere** — Registers as an `application/pdf` handler (`ACTION_VIEW`) so you can open PDFs directly from file managers, downloads, and messaging apps.
 
-### Non-Goals (Deferred to Future Versions)
+### Non-Goals
 - PDF editing, form filling, signing, or commenting/annotations
 - Cloud storage integrations or user accounts
 - Document conversion or OCR
@@ -87,15 +87,6 @@ app/src/main/java/com/kerneltweakers/simplepdfviewer/
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew assembleDebug testDebugUnitTest
 ```
 
-## Roadmap
-
-- [x] Project concept & specification
-- [x] Phase 1: Project scaffolding, Gradle setup (`androidx.pdf`, Material 3 Expressive), and theme
-- [x] Phase 2: Data layer (Room for recents, `MediaStore` + SAF for device PDFs sorted by newest)
-- [x] Phase 3: 3-tab shell UI (Home, Recent, On This Device) with expressive transitions
-- [x] Phase 4: PDF Reader screen (`androidx.pdf` viewer, zoom in/out, landscape mode, go to page)
-- [x] Phase 5: External `ACTION_VIEW` intent handling, unit tests, and debug build verification
-- [ ] Future: Bookmarks, dark/inverted reading mode, text search, annotations/editing
 
 ## License
 
