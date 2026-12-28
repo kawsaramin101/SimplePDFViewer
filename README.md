@@ -6,6 +6,15 @@ A fast, fluid, and distraction-free PDF viewer for Android built with **Kotlin**
 
 Most PDF apps are weighed down by editors, cloud upsells, and cluttered toolbars. **SimplePDFViewer** focuses on doing one job exceptionally well: opening and reading PDFs smoothly with a modern, expressive Android UI. Editing, annotations, and other extras are intentionally deferred until the core reading experience is rock-solid.
 
+## Screenshots
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="23%" alt="Home tab" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="23%" alt="Recent tab" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="23%" alt="On This Device tab" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="23%" alt="PDF Reader" />
+</p>
+
 ## Core Features (v1)
 
 ### Navigation (3 Bottom Tabs)
