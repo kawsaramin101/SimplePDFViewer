@@ -1,1 +1,1 @@
-Fast, minimal, Material 3 Expressive PDF viewer built with androidx.pdf
+Fast, minimal, distraction-free PDF viewer for Android

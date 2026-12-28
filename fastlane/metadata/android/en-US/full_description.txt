@@ -1,13 +1,15 @@
-Simple PDF Viewer is a fast, clean, distraction-free PDF viewer for Android built with Kotlin, Jetpack Compose, Material 3 Expressive, and Jetpack androidx.pdf.
+Simple PDF Viewer is a fast, clean, distraction-free PDF reader for Android. No ads, no tracking, no accounts, and no bloat.
 
 Features:
-- Three swipeable tabs: Home, Recent, and On This Device (sorted by newest created/modified, with sort and search)
-- Native sandboxed PDF rendering via androidx.pdf
-- Smooth pinch-to-zoom, zoom in/out/reset controls, and built-in fast scrollbar
-- Seamless landscape reading mode with one-tap orientation toggle
-- Quick Go to Page navigation
+- Three swipeable tabs: Home, Recent, and On This Device (sorted by newest by default, with sort and search)
+- Smooth scrolling with a quick right-edge scrollbar
+- Pinch-to-zoom, zoom in/out/reset controls, and quick Go to Page navigation
+- Seamless landscape reading mode with one-tap screen rotation
 - Tap anywhere while reading to hide all toolbars and system bars for full-screen focus
 - Remembers where you left off: restarts directly into your open PDF on the same page, or back to your last tab
 - Open PDFs directly from file managers, downloads, and other apps
 
-No ads, no tracking, no accounts, and no bloat.
+Technical Details:
+- Built with Kotlin, Jetpack Compose, Material 3 Expressive (with dynamic colors), and Android's official Jetpack androidx.pdf library
+- Sandboxed PDF rendering with zero proprietary libraries
+- Open source under GPL-3.0-or-later

@@ -1,5 +1,5 @@
 Initial release:
-- Swipeable Home, Recent, and On This Device tabs
-- Native androidx.pdf viewer with fast scrollbar, zoom controls, landscape toggle, and Go to Page
+- Swipeable Home, Recent, and On This Device tabs with search and sorting
+- Smooth PDF reading with fast scrollbar, zoom controls, landscape rotation, and Go to Page
 - Tap-to-hide full-screen reading mode
-- Material 3 Expressive UI with dynamic colors
+- Smart resume for your last open PDF or last tab
