@@ -1,1 +1,1 @@
-SimplePDF
+Simple PDF Viewer
