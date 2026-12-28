@@ -4,13 +4,37 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Back stacked page for subtle depth -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38,28h22l14,14v38c0,3.3 -2.7,6 -6,6H38c-3.3,0 -6,-2.7 -6,-6V34C32,30.7 34.7,28 38,28z" />
+        android:fillColor="#40FFFFFF"
+        android:pathData="M34,30h24c2.8,0 5,2.2 5,5v44c0,2.8 -2.2,5 -5,5H34c-2.8,0 -5,-2.2 -5,-5V35C29,32.2 31.2,30 34,30z" />
+
+    <!-- Soft drop shadow under main page -->
     <path
-        android:fillColor="#EADDFF"
-        android:pathData="M60,28v14h14L60,28z" />
+        android:fillColor="#26000000"
+        android:pathData="M39,27h21l15,15v37c0,3.3 -2.7,6 -6,6H39c-3.3,0 -6,-2.7 -6,-6V33C33,29.7 35.7,27 39,27z" />
+
+    <!-- Main white document sheet -->
     <path
-        android:fillColor="#6750A4"
-        android:pathData="M41,54h26v4H41zM41,62h26v4H41zM41,70h16v4H41z" />
+        android:fillColor="#FFFDFD"
+        android:pathData="M38,25h21l15,15v37c0,3.3 -2.7,6 -6,6H38c-3.3,0 -6,-2.7 -6,-6V31C32,27.7 34.7,25 38,25z" />
+
+    <!-- Expressive folded corner -->
+    <path
+        android:fillColor="#FFD6D9"
+        android:pathData="M59,25v11c0,2.2 1.8,4 4,4h11L59,25z" />
+
+    <!-- Bold crimson bookmark / header accent pill -->
+    <path
+        android:fillColor="#C62436"
+        android:pathData="M40.5,48h18c1.9,0 3.5,1.6 3.5,3.5v0c0,1.9 -1.6,3.5 -3.5,3.5h-18C38.6,55 37,53.4 37,51.5v0C37,49.6 38.6,48 40.5,48z" />
+
+    <!-- Clean content lines -->
+    <path
+        android:fillColor="#E3A5AC"
+        android:pathData="M39,60h26c1.1,0 2,0.9 2,2v0c0,1.1 -0.9,2 -2,2H39c-1.1,0 -2,-0.9 -2,-2v0C37,60.9 37.9,60 39,60z" />
+    <path
+        android:fillColor="#E3A5AC"
+        android:pathData="M39,68h20c1.1,0 2,0.9 2,2v0c0,1.1 -0.9,2 -2,2H39c-1.1,0 -2,-0.9 -2,-2v0C37,68.9 37.9,68 39,68z" />
 </vector>
