@@ -87,3 +87,7 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew assembleDebug testDebugUn
 - [x] Phase 4: PDF Reader screen (`androidx.pdf` viewer, zoom in/out, landscape mode, go to page)
 - [x] Phase 5: External `ACTION_VIEW` intent handling, unit tests, and debug build verification
 - [ ] Future: Bookmarks, dark/inverted reading mode, text search, annotations/editing
+
+## License
+
+This project is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE) for details.

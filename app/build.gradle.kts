@@ -39,6 +39,12 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Disable Google Play encrypted dependency signing block (required for F-Droid)
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 kotlin {
