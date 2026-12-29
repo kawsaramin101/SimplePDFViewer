@@ -6,12 +6,17 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
+import android.provider.Settings
+import android.view.OrientationEventListener
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +37,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ScreenLockLandscape
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
@@ -56,11 +63,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,7 +94,14 @@ private const val MIN_ZOOM = 0.5f
 private const val MAX_ZOOM = 5.0f
 private const val ZOOM_STEP = 0.5f
 
-@OptIn(ExperimentalPdfApi::class)
+private enum class ReaderRotationMode {
+    Auto,
+    SmartFlipLandscape,
+    SmartFlipPortrait,
+    LockedLandscape,
+}
+
+@OptIn(ExperimentalPdfApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun PdfReaderScreen(
     uri: Uri,
@@ -113,6 +129,53 @@ fun PdfReaderScreen(
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var showGoToPageDialog by remember { mutableStateOf(false) }
     var trackedZoom by rememberSaveable { mutableFloatStateOf(1.0f) }
+    var rotationMode by rememberSaveable { mutableStateOf(ReaderRotationMode.Auto) }
+
+    // Apply requested orientation whenever rotationMode changes
+    LaunchedEffect(rotationMode, activity) {
+        activity?.requestedOrientation = when (rotationMode) {
+            ReaderRotationMode.Auto -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            ReaderRotationMode.SmartFlipLandscape,
+            ReaderRotationMode.LockedLandscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ReaderRotationMode.SmartFlipPortrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
+
+    // While in SmartFlip, release back to system auto-rotate once physical phone matches
+    DisposableEffect(rotationMode, context) {
+        val isSmartFlip = rotationMode == ReaderRotationMode.SmartFlipLandscape ||
+            rotationMode == ReaderRotationMode.SmartFlipPortrait
+        if (!isSmartFlip) {
+            onDispose { }
+        } else {
+            val listener = object : OrientationEventListener(context) {
+                override fun onOrientationChanged(orientation: Int) {
+                    if (orientation == ORIENTATION_UNKNOWN) return
+                    val systemAutoRotateOn = Settings.System.getInt(
+                        context.contentResolver,
+                        Settings.System.ACCELEROMETER_ROTATION,
+                        0,
+                    ) == 1
+                    if (!systemAutoRotateOn) return
+
+                    val deviceIsLandscape = orientation in 60..120 || orientation in 240..300
+                    val deviceIsPortrait = orientation <= 30 || orientation >= 330
+
+                    if (rotationMode == ReaderRotationMode.SmartFlipLandscape && deviceIsLandscape) {
+                        rotationMode = ReaderRotationMode.Auto
+                    } else if (rotationMode == ReaderRotationMode.SmartFlipPortrait && deviceIsPortrait) {
+                        rotationMode = ReaderRotationMode.Auto
+                    }
+                }
+            }
+            if (listener.canDetectOrientation()) {
+                listener.enable()
+            }
+            onDispose {
+                listener.disable()
+            }
+        }
+    }
 
     // Sync system bars (immersive full-screen) with controlsVisible
     LaunchedEffect(controlsVisible, activity, view) {
@@ -409,19 +472,56 @@ fun PdfReaderScreen(
 
                     Spacer(modifier = Modifier.width(2.dp))
 
-                    IconButton(
-                        onClick = {
-                            activity?.requestedOrientation = if (isLandscape) {
-                                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    val isLockedLandscape = rotationMode == ReaderRotationMode.LockedLandscape
+                    val isSmartFlipped = rotationMode == ReaderRotationMode.SmartFlipLandscape ||
+                        rotationMode == ReaderRotationMode.SmartFlipPortrait
+
+                    val rotateModifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .then(
+                            if (isLockedLandscape) {
+                                Modifier.clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Unlock rotation",
+                                    onClick = { rotationMode = ReaderRotationMode.Auto },
+                                )
                             } else {
-                                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                Modifier.combinedClickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Rotate screen",
+                                    onClick = {
+                                        rotationMode = if (isSmartFlipped) {
+                                            ReaderRotationMode.Auto
+                                        } else if (isLandscape) {
+                                            ReaderRotationMode.SmartFlipPortrait
+                                        } else {
+                                            ReaderRotationMode.SmartFlipLandscape
+                                        }
+                                    },
+                                    onDoubleClick = {
+                                        rotationMode = ReaderRotationMode.LockedLandscape
+                                    },
+                                )
                             }
-                        },
+                        )
+
+                    Box(
+                        modifier = rotateModifier,
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ScreenRotation,
-                            contentDescription = "Rotate",
-                            tint = if (isLandscape) {
+                            imageVector = if (isLockedLandscape) {
+                                Icons.Rounded.ScreenLockLandscape
+                            } else {
+                                Icons.Rounded.ScreenRotation
+                            },
+                            contentDescription = if (isLockedLandscape) {
+                                "Unlock landscape rotation"
+                            } else {
+                                "Rotate screen"
+                            },
+                            tint = if (isLockedLandscape || isSmartFlipped) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurface
