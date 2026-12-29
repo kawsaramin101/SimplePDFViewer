@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ScreenLockLandscape
+import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
@@ -99,7 +100,7 @@ private enum class ReaderRotationMode {
     Auto,
     SmartFlipLandscape,
     SmartFlipPortrait,
-    LockedLandscape,
+    Locked,
 }
 
 @OptIn(ExperimentalPdfApi::class)
@@ -136,9 +137,9 @@ fun PdfReaderScreen(
     LaunchedEffect(rotationMode, activity) {
         activity?.requestedOrientation = when (rotationMode) {
             ReaderRotationMode.Auto -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            ReaderRotationMode.SmartFlipLandscape,
-            ReaderRotationMode.LockedLandscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ReaderRotationMode.SmartFlipLandscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             ReaderRotationMode.SmartFlipPortrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            ReaderRotationMode.Locked -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
         }
     }
 
@@ -473,7 +474,7 @@ fun PdfReaderScreen(
 
                     Spacer(modifier = Modifier.width(2.dp))
 
-                    val isLockedLandscape = rotationMode == ReaderRotationMode.LockedLandscape
+                    val isLocked = rotationMode == ReaderRotationMode.Locked
                     val isSmartFlipped = rotationMode == ReaderRotationMode.SmartFlipLandscape ||
                         rotationMode == ReaderRotationMode.SmartFlipPortrait
                     val currentIsLandscape by rememberUpdatedState(isLandscape)
@@ -486,16 +487,16 @@ fun PdfReaderScreen(
                             .clip(CircleShape)
                             .clickable(
                                 role = Role.Button,
-                                onClickLabel = if (isLockedLandscape) "Unlock rotation" else "Rotate screen",
+                                onClickLabel = if (isLocked) "Unlock rotation" else "Rotate screen",
                                 onClick = {
-                                    if (isLockedLandscape) {
+                                    if (isLocked) {
                                         pendingRotateTapJob?.cancel()
                                         pendingRotateTapJob = null
                                         rotationMode = ReaderRotationMode.Auto
                                     } else if (pendingRotateTapJob?.isActive == true) {
                                         pendingRotateTapJob?.cancel()
                                         pendingRotateTapJob = null
-                                        rotationMode = ReaderRotationMode.LockedLandscape
+                                        rotationMode = ReaderRotationMode.Locked
                                     } else {
                                         pendingRotateTapJob = coroutineScope.launch {
                                             delay(380L)
@@ -514,17 +515,17 @@ fun PdfReaderScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (isLockedLandscape) {
-                                Icons.Rounded.ScreenLockLandscape
-                            } else {
-                                Icons.Rounded.ScreenRotation
+                            imageVector = when {
+                                isLocked && isLandscape -> Icons.Rounded.ScreenLockLandscape
+                                isLocked -> Icons.Rounded.ScreenLockPortrait
+                                else -> Icons.Rounded.ScreenRotation
                             },
-                            contentDescription = if (isLockedLandscape) {
-                                "Unlock landscape rotation"
+                            contentDescription = if (isLocked) {
+                                "Unlock rotation"
                             } else {
                                 "Rotate screen"
                             },
-                            tint = if (isLockedLandscape || isSmartFlipped) {
+                            tint = if (isLocked || isSmartFlipped) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurface
