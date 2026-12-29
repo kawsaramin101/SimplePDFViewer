@@ -47,6 +47,9 @@ class MainViewModel(
     private val _deviceSortOrder = MutableStateFlow(DeviceSortOrder.Newest)
     val deviceSortOrder: StateFlow<DeviceSortOrder> = _deviceSortOrder.asStateFlow()
 
+    private val _isNightMode = MutableStateFlow(preferences.isNightMode())
+    val isNightMode: StateFlow<Boolean> = _isNightMode.asStateFlow()
+
     val filteredDevicePdfs: StateFlow<List<PdfDocumentItem>> = combine(
         _devicePdfs,
         _deviceSearchQuery,
@@ -89,6 +92,12 @@ class MainViewModel(
 
     fun setLastActivePdfUri(uri: String?) {
         preferences.setLastActivePdfUri(uri)
+    }
+
+    fun toggleNightMode() {
+        val next = !_isNightMode.value
+        _isNightMode.value = next
+        preferences.setNightMode(next)
     }
 
     suspend fun getMostRecentPdf(): PdfDocumentItem? {

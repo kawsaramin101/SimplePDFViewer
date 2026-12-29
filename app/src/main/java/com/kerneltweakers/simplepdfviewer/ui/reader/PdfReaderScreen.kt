@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.RectF
+import android.graphics.RenderEffect
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.view.OrientationEventListener
 import androidx.activity.compose.BackHandler
@@ -40,9 +43,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.ScreenLockLandscape
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.ScreenRotation
@@ -75,9 +80,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -117,6 +131,15 @@ private const val ZOOM_STEP = 0.5f
 private const val ACTIVE_MATCH_HIGHLIGHT_COLOR = 0x99FF9800.toInt()
 private const val OTHER_MATCH_HIGHLIGHT_COLOR = 0x66FFEB3B.toInt()
 
+// Hue-preserving soft dark charcoal matrix:
+// Maps white (#FFFFFF) -> #181818, black (#000000) -> #E8E8E8, while keeping hues intact
+private val NIGHT_MODE_COLOR_MATRIX = floatArrayOf(
+    0.2719f, -0.5438f, -0.5438f, 0f, 232f,
+    -0.5438f, 0.2719f, -0.5438f, 0f, 232f,
+    -0.5438f, -0.5438f, 0.2719f, 0f, 232f,
+    0f, 0f, 0f, 1f, 0f,
+)
+
 private data class PdfSearchMatch(
     val pageNum: Int,
     val bounds: List<RectF>,
@@ -135,6 +158,8 @@ fun PdfReaderScreen(
     uri: Uri,
     title: String,
     initialPage: Int,
+    isNightMode: Boolean,
+    onToggleNightMode: () -> Unit,
     onProgressChanged: (currentPage: Int, totalPages: Int) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -394,7 +419,9 @@ fun PdfReaderScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+            .background(
+                if (isNightMode) Color(0xFF121212) else MaterialTheme.colorScheme.surfaceContainerLowest
+            ),
     ) {
         when {
             isLoading -> {
@@ -455,12 +482,45 @@ fun PdfReaderScreen(
                             }
                         },
                 ) {
+                    val pdfModifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (!isNightMode) {
+                                Modifier
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                val effect = remember {
+                                    RenderEffect.createColorFilterEffect(
+                                        ColorMatrixColorFilter(NIGHT_MODE_COLOR_MATRIX)
+                                    ).asComposeRenderEffect()
+                                }
+                                Modifier.graphicsLayer {
+                                    renderEffect = effect
+                                }
+                            } else {
+                                val nightPaint = remember {
+                                    Paint().apply {
+                                        colorFilter = ColorFilter.colorMatrix(
+                                            ColorMatrix(NIGHT_MODE_COLOR_MATRIX)
+                                        )
+                                    }
+                                }
+                                Modifier.drawWithContent {
+                                    drawContext.canvas.saveLayer(
+                                        Rect(Offset.Zero, size),
+                                        nightPaint,
+                                    )
+                                    drawContent()
+                                    drawContext.canvas.restore()
+                                }
+                            }
+                        )
+
                     PdfViewer(
                         pdfDocument = pdfDocument,
                         state = pdfViewerState,
                         minZoom = MIN_ZOOM,
                         maxZoom = MAX_ZOOM,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = pdfModifier,
                     )
                 }
             }
@@ -787,6 +847,26 @@ fun PdfReaderScreen(
                                 "Rotate screen"
                             },
                             tint = if (isLocked || isSmartFlipped) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+
+                    IconButton(onClick = onToggleNightMode) {
+                        Icon(
+                            imageVector = if (isNightMode) {
+                                Icons.Rounded.LightMode
+                            } else {
+                                Icons.Rounded.DarkMode
+                            },
+                            contentDescription = if (isNightMode) {
+                                "Disable night mode"
+                            } else {
+                                "Enable night mode"
+                            },
+                            tint = if (isNightMode) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurface

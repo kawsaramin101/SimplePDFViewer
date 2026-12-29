@@ -82,6 +82,7 @@ fun SimplePdfApp(
     val isLoadingDevicePdfs by viewModel.isLoadingDevicePdfs.collectAsStateWithLifecycle()
     val deviceSearchQuery by viewModel.deviceSearchQuery.collectAsStateWithLifecycle()
     val deviceSortOrder by viewModel.deviceSortOrder.collectAsStateWithLifecycle()
+    val isNightMode by viewModel.isNightMode.collectAsStateWithLifecycle()
 
     val initialTabIndex = viewModel.getLastTabIndex().coerceIn(0, BottomTab.entries.lastIndex)
     val pagerState = rememberPagerState(initialPage = initialTabIndex) { BottomTab.entries.size }
@@ -300,6 +301,8 @@ fun SimplePdfApp(
                     uri = Uri.parse(uriArg),
                     title = titleArg,
                     initialPage = pageArg,
+                    isNightMode = isNightMode,
+                    onToggleNightMode = viewModel::toggleNightMode,
                     onProgressChanged = { currentPage, totalPages ->
                         viewModel.updateReadingProgress(
                             uri = uriArg,

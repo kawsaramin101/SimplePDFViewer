@@ -21,8 +21,15 @@ class AppPreferences(context: Context) {
         }.apply()
     }
 
+    fun isNightMode(): Boolean = prefs.getBoolean(KEY_NIGHT_MODE, false)
+
+    fun setNightMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NIGHT_MODE, enabled).apply()
+    }
+
     companion object {
         private const val KEY_LAST_TAB = "last_tab_index"
         private const val KEY_LAST_ACTIVE_PDF_URI = "last_active_pdf_uri"
+        private const val KEY_NIGHT_MODE = "reader_night_mode"
     }
 }
