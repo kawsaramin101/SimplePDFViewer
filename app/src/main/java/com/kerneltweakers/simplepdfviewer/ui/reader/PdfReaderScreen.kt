@@ -13,10 +13,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +56,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -85,6 +84,8 @@ import androidx.pdf.compose.rememberPdfViewerState
 import com.kerneltweakers.simplepdfviewer.ui.components.EmptyStateView
 import com.kerneltweakers.simplepdfviewer.ui.components.ExpressiveLoadingBox
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,7 +102,7 @@ private enum class ReaderRotationMode {
     LockedLandscape,
 }
 
-@OptIn(ExperimentalPdfApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalPdfApi::class)
 @Composable
 fun PdfReaderScreen(
     uri: Uri,
@@ -475,39 +476,41 @@ fun PdfReaderScreen(
                     val isLockedLandscape = rotationMode == ReaderRotationMode.LockedLandscape
                     val isSmartFlipped = rotationMode == ReaderRotationMode.SmartFlipLandscape ||
                         rotationMode == ReaderRotationMode.SmartFlipPortrait
-
-                    val rotateModifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .then(
-                            if (isLockedLandscape) {
-                                Modifier.clickable(
-                                    role = Role.Button,
-                                    onClickLabel = "Unlock rotation",
-                                    onClick = { rotationMode = ReaderRotationMode.Auto },
-                                )
-                            } else {
-                                Modifier.combinedClickable(
-                                    role = Role.Button,
-                                    onClickLabel = "Rotate screen",
-                                    onClick = {
-                                        rotationMode = if (isSmartFlipped) {
-                                            ReaderRotationMode.Auto
-                                        } else if (isLandscape) {
-                                            ReaderRotationMode.SmartFlipPortrait
-                                        } else {
-                                            ReaderRotationMode.SmartFlipLandscape
-                                        }
-                                    },
-                                    onDoubleClick = {
-                                        rotationMode = ReaderRotationMode.LockedLandscape
-                                    },
-                                )
-                            }
-                        )
+                    val currentIsLandscape by rememberUpdatedState(isLandscape)
+                    val currentIsSmartFlipped by rememberUpdatedState(isSmartFlipped)
+                    var pendingRotateTapJob by remember { mutableStateOf<Job?>(null) }
 
                     Box(
-                        modifier = rotateModifier,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = if (isLockedLandscape) "Unlock rotation" else "Rotate screen",
+                                onClick = {
+                                    if (isLockedLandscape) {
+                                        pendingRotateTapJob?.cancel()
+                                        pendingRotateTapJob = null
+                                        rotationMode = ReaderRotationMode.Auto
+                                    } else if (pendingRotateTapJob?.isActive == true) {
+                                        pendingRotateTapJob?.cancel()
+                                        pendingRotateTapJob = null
+                                        rotationMode = ReaderRotationMode.LockedLandscape
+                                    } else {
+                                        pendingRotateTapJob = coroutineScope.launch {
+                                            delay(380L)
+                                            rotationMode = if (currentIsSmartFlipped) {
+                                                ReaderRotationMode.Auto
+                                            } else if (currentIsLandscape) {
+                                                ReaderRotationMode.SmartFlipPortrait
+                                            } else {
+                                                ReaderRotationMode.SmartFlipLandscape
+                                            }
+                                            pendingRotateTapJob = null
+                                        }
+                                    }
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(

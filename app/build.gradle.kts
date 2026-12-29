@@ -33,6 +33,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            val releaseSigning = signingConfigs.findByName("release")
+            if (releaseSigning != null) {
+                signingConfig = releaseSigning
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
