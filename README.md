@@ -24,9 +24,11 @@ Most PDF apps are weighed down by editors, cloud upsells, and cluttered toolbars
 
 ### PDF Reader
 - **Native `androidx.pdf` Rendering** — Smooth, sandboxed, hardware-accelerated PDF rendering via Jetpack's official `androidx.pdf` library.
-- **Zoom In & Out** — Fluid pinch-to-zoom, double-tap zoom, and dedicated zoom controls in an auto-hiding floating toolbar.
-- **Landscape Mode** — Seamless orientation handling with preserved reading position/zoom, plus a quick orientation toggle for comfortable landscape reading.
-- **Go to Page** — Fast page indicator pill that opens a clean Go-to-Page dialog/sheet to jump directly to any page number.
+- **In-PDF Text Search** — Tap the search icon to transform the top bar into a full-width search bar with live match highlighting and next/previous navigation.
+- **Night Mode** — Hue-preserving soft dark charcoal reading mode (`#181818` pages, `#E8E8E8` text) that keeps highlights and diagrams natural.
+- **Zoom In & Out** — Fluid pinch-to-zoom, double-tap zoom, and dedicated zoom controls in a floating toolbar.
+- **Smart Landscape Mode** — Seamless system rotation, single-tap Smart Flip, and quick double-tap to lock the current orientation.
+- **Go to Page** — Fast page indicator pill that opens a clean Go-to-Page dialog to jump directly to any page number.
 - **Open From Anywhere** — Registers as an `application/pdf` handler (`ACTION_VIEW`) so you can open PDFs directly from file managers, downloads, and messaging apps.
 
 ### Non-Goals

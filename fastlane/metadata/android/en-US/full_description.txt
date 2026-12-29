@@ -3,8 +3,10 @@ Simple PDF Viewer is a fast, clean, distraction-free PDF reader for Android. No 
 Features:
 - Three swipeable tabs: Home, Recent, and On This Device (sorted by newest by default, with sort and search)
 - Smooth scrolling with a quick right-edge scrollbar
+- In-PDF text search with live match highlighting and quick jump between matches
+- Hue-preserving soft dark Night Mode for comfortable dark-room reading
 - Pinch-to-zoom, zoom in/out/reset controls, and quick Go to Page navigation
-- Seamless landscape reading mode with one-tap screen rotation
+- Seamless landscape reading mode with Smart Flip rotation and double-tap orientation lock
 - Tap anywhere while reading to hide all toolbars and system bars for full-screen focus
 - Remembers where you left off: restarts directly into your open PDF on the same page, or back to your last tab
 - Open PDFs directly from file managers, downloads, and other apps

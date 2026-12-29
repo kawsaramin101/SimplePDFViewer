@@ -1,0 +1,4 @@
+- In-PDF text search with live match highlighting and previous/next jump controls
+- Hue-preserving soft dark charcoal Night Mode for comfortable reading in the dark
+- Smart Flip rotation button that works seamlessly with system auto-rotate, plus quick double-tap to lock current orientation
+- Fast signed debug build support for local development
