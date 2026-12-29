@@ -5,14 +5,18 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.RectF
 import android.net.Uri
 import android.provider.Settings
 import android.view.OrientationEventListener
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -30,18 +34,24 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.ScreenLockLandscape
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +64,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,10 +75,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -78,7 +93,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.pdf.ExperimentalPdfApi
+import androidx.pdf.Highlight
 import androidx.pdf.PdfDocument
+import androidx.pdf.PdfPoint
+import androidx.pdf.PdfRect
 import androidx.pdf.SandboxedPdfLoader
 import androidx.pdf.compose.PdfViewer
 import androidx.pdf.compose.rememberPdfViewerState
@@ -95,6 +113,14 @@ import kotlin.math.roundToInt
 private const val MIN_ZOOM = 0.5f
 private const val MAX_ZOOM = 5.0f
 private const val ZOOM_STEP = 0.5f
+
+private const val ACTIVE_MATCH_HIGHLIGHT_COLOR = 0x99FF9800.toInt()
+private const val OTHER_MATCH_HIGHLIGHT_COLOR = 0x66FFEB3B.toInt()
+
+private data class PdfSearchMatch(
+    val pageNum: Int,
+    val bounds: List<RectF>,
+)
 
 private enum class ReaderRotationMode {
     Auto,
@@ -132,6 +158,101 @@ fun PdfReaderScreen(
     var showGoToPageDialog by remember { mutableStateOf(false) }
     var trackedZoom by rememberSaveable { mutableFloatStateOf(1.0f) }
     var rotationMode by rememberSaveable { mutableStateOf(ReaderRotationMode.Auto) }
+
+    var isSearchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchMatches by remember { mutableStateOf<List<PdfSearchMatch>>(emptyList()) }
+    var activeMatchIndex by remember { mutableIntStateOf(0) }
+    var isSearching by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    fun closeSearch() {
+        isSearchActive = false
+        searchQuery = ""
+        searchMatches = emptyList()
+        activeMatchIndex = 0
+        isSearching = false
+        pdfViewerState.setHighlights(emptyList())
+        keyboardController?.hide()
+    }
+
+    BackHandler(enabled = isSearchActive) {
+        closeSearch()
+    }
+
+    // Run PDF text search via androidx.pdf PdfDocument.searchDocument
+    LaunchedEffect(isSearchActive, searchQuery, pdfDocument) {
+        val doc = pdfDocument
+        val trimmed = searchQuery.trim()
+        if (!isSearchActive || doc == null || trimmed.isEmpty() || doc.pageCount <= 0) {
+            searchMatches = emptyList()
+            activeMatchIndex = 0
+            isSearching = false
+            pdfViewerState.setHighlights(emptyList())
+            return@LaunchedEffect
+        }
+
+        isSearching = true
+        delay(220L)
+        val matches = withContext(Dispatchers.IO) {
+            runCatching {
+                val results = doc.searchDocument(trimmed, 0 until doc.pageCount)
+                val collected = mutableListOf<PdfSearchMatch>()
+                for (i in 0 until results.size()) {
+                    val pageNum = results.keyAt(i)
+                    val pageBounds = results.valueAt(i).orEmpty()
+                    for (match in pageBounds) {
+                        collected.add(PdfSearchMatch(pageNum = pageNum, bounds = match.bounds))
+                    }
+                }
+                collected.sortedBy { it.pageNum }
+            }.getOrDefault(emptyList())
+        }
+
+        searchMatches = matches
+        isSearching = false
+        if (matches.isNotEmpty()) {
+            val currentPage = pdfViewerState.firstVisiblePage
+            val firstUpcoming = matches.indexOfFirst { it.pageNum >= currentPage }
+            activeMatchIndex = if (firstUpcoming >= 0) firstUpcoming else 0
+        } else {
+            activeMatchIndex = 0
+            pdfViewerState.setHighlights(emptyList())
+        }
+    }
+
+    // Highlight all matches and scroll directly to the active match
+    LaunchedEffect(searchMatches, activeMatchIndex, isSearchActive) {
+        if (!isSearchActive || searchMatches.isEmpty()) {
+            pdfViewerState.setHighlights(emptyList())
+            return@LaunchedEffect
+        }
+        val clampedIndex = activeMatchIndex.coerceIn(0, searchMatches.lastIndex)
+        val highlights = buildList {
+            searchMatches.forEachIndexed { idx, match ->
+                val color = if (idx == clampedIndex) {
+                    ACTIVE_MATCH_HIGHLIGHT_COLOR
+                } else {
+                    OTHER_MATCH_HIGHLIGHT_COLOR
+                }
+                match.bounds.forEach { rect ->
+                    add(Highlight(PdfRect(match.pageNum, rect), color))
+                }
+            }
+        }
+        pdfViewerState.setHighlights(highlights)
+
+        val target = searchMatches[clampedIndex]
+        val firstRect = target.bounds.firstOrNull()
+        if (firstRect != null) {
+            pdfViewerState.scrollToPosition(
+                PdfPoint(target.pageNum, firstRect.centerX(), firstRect.centerY())
+            )
+        } else {
+            pdfViewerState.scrollToPage(target.pageNum)
+        }
+    }
 
     // Apply requested orientation whenever rotationMode changes
     LaunchedEffect(rotationMode, activity) {
@@ -179,13 +300,13 @@ fun PdfReaderScreen(
         }
     }
 
-    // Sync system bars (immersive full-screen) with controlsVisible
-    LaunchedEffect(controlsVisible, activity, view) {
+    // Sync system bars (immersive full-screen) with controlsVisible / search mode
+    LaunchedEffect(controlsVisible, isSearchActive, activity, view) {
         val window = activity?.window ?: return@LaunchedEffect
         val controller = WindowCompat.getInsetsController(window, view)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (controlsVisible) {
+        if (controlsVisible || isSearchActive) {
             controller.show(WindowInsetsCompat.Type.systemBars())
         } else {
             controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -322,7 +443,11 @@ fun PdfReaderScreen(
                                     if (pressedCount == 0) {
                                         val upTime = event.changes.firstOrNull()?.uptimeMillis ?: downTime
                                         if (isTap && (upTime - downTime) < 280L) {
-                                            controlsVisible = !controlsVisible
+                                            if (isSearchActive) {
+                                                keyboardController?.hide()
+                                            } else {
+                                                controlsVisible = !controlsVisible
+                                            }
                                         }
                                         break
                                     }
@@ -341,9 +466,9 @@ fun PdfReaderScreen(
             }
         }
 
-        // Minimal Top Floating Bar (Back + PDF Name + Page Pill)
+        // Top Floating Bar (Normal mode OR full-width Search Bar)
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = controlsVisible || isSearchActive,
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut() + slideOutVertically { -it },
             modifier = Modifier
@@ -356,54 +481,190 @@ fun PdfReaderScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
                 tonalElevation = 4.dp,
                 shadowElevation = 4.dp,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                        )
-                    }
-
-                    Text(
-                        text = title.removeSuffix(".pdf").removeSuffix(".PDF"),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    if (totalPages > 0) {
-                        Surface(
-                            onClick = { showGoToPageDialog = true },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.padding(end = 6.dp),
+                AnimatedContent(
+                    targetState = isSearchActive,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "reader_top_bar",
+                ) { searching ->
+                    if (searching) {
+                        LaunchedEffect(Unit) {
+                            searchFocusRequester.requestFocus()
+                            keyboardController?.show()
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            IconButton(onClick = { closeSearch() }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Close search",
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "Search in PDF",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    keyboardOptions = KeyboardOptions(
+                                        imeAction = ImeAction.Search,
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onSearch = {
+                                            keyboardController?.hide()
+                                            if (searchMatches.isNotEmpty()) {
+                                                activeMatchIndex = (activeMatchIndex + 1) % searchMatches.size
+                                            }
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocusRequester),
+                                )
+                            }
+
+                            if (isSearching) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp)
+                                        .size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else if (searchQuery.isNotBlank()) {
+                                Text(
+                                    text = if (searchMatches.isEmpty()) {
+                                        "0/0"
+                                    } else {
+                                        "${activeMatchIndex + 1}/${searchMatches.size}"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                )
+                            }
+
+                            if (searchMatches.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        keyboardController?.hide()
+                                        activeMatchIndex = if (activeMatchIndex <= 0) {
+                                            searchMatches.lastIndex
+                                        } else {
+                                            activeMatchIndex - 1
+                                        }
+                                    },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                                        contentDescription = "Previous match",
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        keyboardController?.hide()
+                                        activeMatchIndex = (activeMatchIndex + 1) % searchMatches.size
+                                    },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = "Next match",
+                                    )
+                                }
+                            } else if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Clear search",
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                )
+                            }
+
                             Text(
-                                text = "$currentPageNumber / $totalPages",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                text = title.removeSuffix(".pdf").removeSuffix(".PDF"),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
+
+                            if (pdfDocument != null) {
+                                IconButton(
+                                    onClick = { isSearchActive = true },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = "Search in PDF",
+                                    )
+                                }
+                            }
+
+                            if (totalPages > 0) {
+                                Surface(
+                                    onClick = { showGoToPageDialog = true },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                ) {
+                                    Text(
+                                        text = "$currentPageNumber / $totalPages",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Bottom Floating Controls (Zoom Out / Zoom % / Zoom In / Landscape Toggle)
+        // Bottom Floating Controls (hidden during search mode or full-screen mode)
         AnimatedVisibility(
-            visible = controlsVisible && pdfDocument != null,
+            visible = controlsVisible && !isSearchActive && pdfDocument != null,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier
