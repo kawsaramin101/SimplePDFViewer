@@ -1,0 +1,1 @@
+- New high-contrast Deep Wine adaptive app icon with bold PDF badge and Material You monochrome support
