@@ -15,17 +15,12 @@
                 android:startY="0"
                 android:type="linear">
                 <item
-                    android:color="#E0434B"
+                    android:color="#FFF3F1"
                     android:offset="0.0" />
                 <item
-                    android:color="#A61C2E"
+                    android:color="#FFDBD6"
                     android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-
-    <!-- Subtle tonal ambient highlight circle for Material 3 Expressive depth -->
-    <path
-        android:fillColor="#18FFFFFF"
-        android:pathData="M18,18m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0" />
 </vector>
